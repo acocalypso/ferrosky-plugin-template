@@ -1,0 +1,71 @@
+# Builds, packs and signs the plugin for every system when a tag such as v0.1.0 is pushed.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  # The version of Ferrosky whose tools pack and sign the plugin.
+  FERROSKY: v0.3.0
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          # An old Linux, so that the program also runs on older systems.
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/my-plugin
+            target/${{ matrix.target }}/release/my-plugin.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must be the version in plugin.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" plugin.toml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/ferrosky
+          key: ferrosky-${{ env.FERROSKY }}
+      - name: Install the Ferrosky tools
+        run: |
+          command -v ferrosky || cargo install --locked ferrosky \
+            --git https://github.com/acocalypso/ferrosky --tag "$FERROSKY"
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - name: Pack
+        run: |
+          for target in $(ls built); do
+            ferrosky plugin pack --target "$target" --binary "$(ls -d built/$target/*)"
+          done
+      - name: Sign
+        env:
+          FERROSKY_PLUGIN_KEY: ${{ secrets.FERROSKY_PLUGIN_KEY }}
+          FERROSKY_PLUGIN_KEY_PASSWORD: ${{ secrets.FERROSKY_PLUGIN_KEY_PASSWORD }}
+        run: ferrosky plugin sign dist/*.zip dist/*.tar.gz
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes dist/*

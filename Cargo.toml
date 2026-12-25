@@ -1,0 +1,15 @@
+[package]
+name = "my-plugin"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+repository = "https://github.com/your-name/my-plugin"
+publish = false
+
+[dependencies]
+ferrosky-plugin = "0.2.5"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[profile.release]
+strip = true

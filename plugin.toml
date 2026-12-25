@@ -1,0 +1,42 @@
+# What Ferrosky has to know about the plugin. The guide explains every field:
+# https://github.com/acocalypso/ferrosky/blob/main/docs/PLUGINS.md
+id = "my-plugin"
+name = "My plugin"
+version = "0.1.0"
+license = "MPL-2.0"
+authors = ["Your name"]
+repository = "https://github.com/your-name/my-plugin"
+ferrosky = ">=0.2.5"
+protocol = 1
+# The rights the plugin asks for: read, control or admin.
+scope = "read"
+
+# The program for each system. Remove the systems you do not build for.
+[entry]
+x86_64-pc-windows-msvc = "my-plugin.exe"
+x86_64-unknown-linux-gnu = "my-plugin"
+aarch64-unknown-linux-gnu = "my-plugin"
+x86_64-apple-darwin = "my-plugin"
+aarch64-apple-darwin = "my-plugin"
+
+[extensions.settings]
+[extensions.settings.schema]
+type = "object"
+
+[extensions.settings.schema.properties.greeting]
+type = "string"
+title = "Greeting"
+default = "Clear skies!"
+
+[[extensions.instructions]]
+kind = "greet"
+name = "Greet"
+description = "Writes the greeting into the progress of the sequence"
+
+[[extensions.panels]]
+id = "main"
+title = "My plugin"
+placement = "toolsPage"
+items = [
+  { type = "value", label = "Greeting", source = { route = "/greeting", pointer = "/text" } },
+]
